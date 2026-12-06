@@ -1,0 +1,6 @@
+{
+  "name": "عبقري الكلمات",
+  "description": "لعبة ألغاز كلمات عربية تفاعلية تجمع بين خريطة المراحل، عجلة الحروف، والأمثال والألغاز اللغوية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

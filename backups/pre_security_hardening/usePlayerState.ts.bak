@@ -1,0 +1,440 @@
+import { useCallback, useEffect, useState } from 'react';
+import { INITIAL_MODES_META } from '../data/puzzles';
+import { AvatarFrameId, GameModeId, PlayerState } from '../types/game';
+import { soundFx } from '../utils/sound';
+
+const STORAGE_KEY = 'abqari_alkalimat_player_v2';
+
+function getTodayDateKey(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+const DEFAULT_MODE_PROGRESS: Record<GameModeId, number> = INITIAL_MODES_META.reduce(
+  (acc, mode) => {
+    acc[mode.id] = mode.completed;
+    return acc;
+  },
+  {} as Record<GameModeId, number>
+);
+
+export const LOGIN_REWARD_SCHEDULE = [
+  { day: 1, label: '+20 عملة', coins: 20, booster: undefined },
+  { day: 2, label: '+35 عملة', coins: 35, booster: undefined },
+  { day: 3, label: '+50 عملة', coins: 50, booster: undefined },
+  { day: 4, label: 'تلميح مجاني', coins: 15, booster: 'hints' as const },
+  { day: 5, label: '+75 عملة', coins: 75, booster: undefined },
+  { day: 6, label: 'كشف كلمة مجاني', coins: 25, booster: 'reveals' as const },
+  { day: 7, label: '+150 عملة + درع', coins: 150, booster: 'streakFreezes' as const },
+];
+
+export const INITIAL_PLAYER_STATE: PlayerState = {
+  playerName: 'سارة المنصور',
+  coins: 1250,
+  streak: 12,
+  longestStreak: 19,
+  xp: 1480,
+  xpGoal: 2000,
+  level: 7,
+  linguisticIq: 138,
+  solvedWordsCount: 1248,
+  totalAttempts: 1328,
+  correctAttempts: 1248,
+  currentCorrectStreak: 6,
+  bestCorrectStreak: 14,
+  noHintStagesCount: 3,
+  completedStageIds: ['stage-40', 'stage-41'],
+  stageStars: {
+    'stage-40': 3,
+    'stage-41': 3,
+  },
+  dailyChallengeCompleted: false,
+  dailyPoolIndex: 0,
+  dailyChallengeStreak: 3,
+  lastDailyDate: '',
+  lastDailyWordDate: '',
+  loginStreakDay: 0,
+  lastLoginClaimDate: '',
+  weeklyBestScore: 180,
+  weeklyAttempts: 2,
+  seasonalEventProgress: 1,
+  claimedAchievementIds: [],
+  claimedMissionIds: [],
+  adsWatchedToday: 0,
+  modeProgress: DEFAULT_MODE_PROGRESS,
+  boosters: {
+    hints: 2,
+    reveals: 1,
+    streakFreezes: 1,
+  },
+  unlockedFrames: ['gold'],
+  activeFrame: 'gold',
+  soundEnabled: true,
+  musicEnabled: false,
+  vibrationEnabled: true,
+  animationsEnabled: true,
+  darkMode: false,
+  bonusWordsTotal: 4,
+};
+
+function loadInitialState(): PlayerState {
+  if (typeof window === 'undefined') return INITIAL_PLAYER_STATE;
+  try {
+    const raw =
+      window.localStorage.getItem(STORAGE_KEY) ||
+      window.localStorage.getItem('abqari_alkalimat_player_v1');
+    if (!raw) return INITIAL_PLAYER_STATE;
+    const parsed = JSON.parse(raw) as Partial<PlayerState>;
+    return {
+      ...INITIAL_PLAYER_STATE,
+      ...parsed,
+      modeProgress: {
+        ...DEFAULT_MODE_PROGRESS,
+        ...(parsed.modeProgress ?? {}),
+      },
+      boosters: {
+        ...INITIAL_PLAYER_STATE.boosters,
+        ...(parsed.boosters ?? {}),
+      },
+      claimedAchievementIds: parsed.claimedAchievementIds ?? [],
+      claimedMissionIds: parsed.claimedMissionIds ?? [],
+    };
+  } catch {
+    return INITIAL_PLAYER_STATE;
+  }
+}
+
+export function getPlayerRank(level: number): string {
+  if (level >= 15) return 'أستاذ البيان';
+  if (level >= 11) return 'عبقري مخضرم';
+  if (level >= 8) return 'عبقري متقدم';
+  return 'عبقري مبتدئ';
+}
+
+export function getNextRankName(level: number): string {
+  if (level >= 15) return 'أسطورة اللغة';
+  if (level >= 11) return 'أستاذ البيان';
+  if (level >= 8) return 'عبقري مخضرم';
+  return 'عبقري متقدم';
+}
+
+export function usePlayerState() {
+  const [player, setPlayer] = useState<PlayerState>(loadInitialState);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(player));
+    } catch {
+      // Ignore quota errors
+    }
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('dark', Boolean(player.darkMode));
+    }
+    soundFx.syncMusic(Boolean(player.musicEnabled));
+  }, [player]);
+
+  // Start ambient music after first user gesture when musicEnabled is true
+  useEffect(() => {
+    if (!player.musicEnabled) {
+      soundFx.stopMusic();
+      return;
+    }
+    const unlock = () => soundFx.startMusic();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, [player.musicEnabled]);
+
+  const spendCoins = useCallback((amount: number): boolean => {
+    let success = false;
+    setPlayer((prev) => {
+      if (prev.coins < amount) return prev;
+      success = true;
+      return {
+        ...prev,
+        coins: prev.coins - amount,
+      };
+    });
+    return success;
+  }, []);
+
+  const addCoins = useCallback((amount: number) => {
+    setPlayer((prev) => ({
+      ...prev,
+      coins: prev.coins + amount,
+    }));
+  }, []);
+
+  const recordAttempt = useCallback((isCorrect: boolean, wordsSolvedDelta = 0) => {
+    setPlayer((prev) => {
+      const nextCurrentStreak = isCorrect ? prev.currentCorrectStreak + 1 : 0;
+      return {
+        ...prev,
+        totalAttempts: prev.totalAttempts + 1,
+        correctAttempts: prev.correctAttempts + (isCorrect ? 1 : 0),
+        solvedWordsCount: prev.solvedWordsCount + wordsSolvedDelta,
+        currentCorrectStreak: nextCurrentStreak,
+        bestCorrectStreak: Math.max(prev.bestCorrectStreak, nextCurrentStreak),
+      };
+    });
+  }, []);
+
+  const completeStage = useCallback(
+    (params: {
+      stageId?: string;
+      modeId?: GameModeId;
+      stars: number;
+      coinsEarned: number;
+      xpEarned: number;
+      isDaily?: boolean;
+      isWeekly?: boolean;
+      isSeasonal?: boolean;
+      usedHintsCount?: number;
+      bonusWordsFound?: number;
+      progressIncrement?: number;
+    }) => {
+      setPlayer((prev) => {
+        let nextXp = prev.xp + params.xpEarned;
+        let nextLevel = prev.level;
+        let nextXpGoal = prev.xpGoal;
+        let nextIq = prev.linguisticIq;
+
+        while (nextXp >= nextXpGoal) {
+          nextXp -= nextXpGoal;
+          nextLevel += 1;
+          nextXpGoal = Math.round(nextXpGoal * 1.25);
+          nextIq += 3;
+        }
+
+        const nextCompletedIds =
+          params.stageId && !prev.completedStageIds.includes(params.stageId)
+            ? [...prev.completedStageIds, params.stageId]
+            : prev.completedStageIds;
+
+        const nextStageStars = params.stageId
+          ? {
+              ...prev.stageStars,
+              [params.stageId]: Math.max(prev.stageStars[params.stageId] ?? 0, params.stars),
+            }
+          : prev.stageStars;
+
+        const nextModeProgress = { ...prev.modeProgress };
+        if (params.modeId) {
+          const meta = INITIAL_MODES_META.find((m) => m.id === params.modeId);
+          const cap = meta ? meta.total : 60;
+          const delta = params.progressIncrement ?? 1;
+          nextModeProgress[params.modeId] = Math.min(
+            cap,
+            (nextModeProgress[params.modeId] ?? 0) + delta
+          );
+        }
+
+        const today = getTodayDateKey();
+        const nextDailyStreak =
+          params.isDaily && prev.lastDailyDate !== today
+            ? prev.dailyChallengeStreak + 1
+            : prev.dailyChallengeStreak;
+
+        const solvedNoHints = (params.usedHintsCount ?? 0) === 0;
+        const tournamentScore = params.stars * 85 + params.coinsEarned;
+
+        return {
+          ...prev,
+          coins: prev.coins + params.coinsEarned,
+          xp: nextXp,
+          xpGoal: nextXpGoal,
+          level: nextLevel,
+          linguisticIq: nextIq,
+          completedStageIds: nextCompletedIds,
+          stageStars: nextStageStars,
+          dailyChallengeCompleted: params.isDaily ? true : prev.dailyChallengeCompleted,
+          dailyPoolIndex: params.isDaily ? (prev.dailyPoolIndex + 1) % 7 : prev.dailyPoolIndex,
+          dailyChallengeStreak: nextDailyStreak,
+          lastDailyDate: params.isDaily ? today : prev.lastDailyDate,
+          noHintStagesCount: solvedNoHints ? prev.noHintStagesCount + 1 : prev.noHintStagesCount,
+          weeklyBestScore: params.isWeekly
+            ? Math.max(prev.weeklyBestScore, tournamentScore)
+            : prev.weeklyBestScore,
+          weeklyAttempts: params.isWeekly ? prev.weeklyAttempts + 1 : prev.weeklyAttempts,
+          seasonalEventProgress: params.isSeasonal
+            ? Math.min(5, prev.seasonalEventProgress + 1)
+            : prev.seasonalEventProgress,
+          modeProgress: nextModeProgress,
+          bonusWordsTotal: prev.bonusWordsTotal + (params.bonusWordsFound ?? 0),
+        };
+      });
+    },
+    []
+  );
+
+  const claimLoginReward = useCallback((): { ok: boolean; label?: string } => {
+    const today = getTodayDateKey();
+    if (player.lastLoginClaimDate === today) {
+      return { ok: false };
+    }
+    const dayIdx = player.loginStreakDay % LOGIN_REWARD_SCHEDULE.length;
+    const reward = LOGIN_REWARD_SCHEDULE[dayIdx];
+    setPlayer((prev) => {
+      if (prev.lastLoginClaimDate === today) return prev;
+      const nextBoosters = { ...prev.boosters };
+      if (reward.booster) {
+        nextBoosters[reward.booster] += 1;
+      }
+      return {
+        ...prev,
+        coins: prev.coins + reward.coins,
+        boosters: nextBoosters,
+        loginStreakDay: (prev.loginStreakDay + 1) % LOGIN_REWARD_SCHEDULE.length,
+        lastLoginClaimDate: today,
+        streak: prev.streak + 1,
+        longestStreak: Math.max(prev.longestStreak, prev.streak + 1),
+      };
+    });
+    return { ok: true, label: reward.label };
+  }, [player.lastLoginClaimDate, player.loginStreakDay]);
+
+  const claimAchievementReward = useCallback((badgeId: string, rewardCoins: number): boolean => {
+    if (player.claimedAchievementIds.includes(badgeId)) return false;
+    setPlayer((prev) => {
+      if (prev.claimedAchievementIds.includes(badgeId)) return prev;
+      return {
+        ...prev,
+        coins: prev.coins + rewardCoins,
+        claimedAchievementIds: [...prev.claimedAchievementIds, badgeId],
+      };
+    });
+    return true;
+  }, [player.claimedAchievementIds]);
+
+  const claimMissionReward = useCallback((missionId: string, rewardCoins: number): boolean => {
+    if (player.claimedMissionIds.includes(missionId)) return false;
+    setPlayer((prev) => {
+      if (prev.claimedMissionIds.includes(missionId)) return prev;
+      return {
+        ...prev,
+        coins: prev.coins + rewardCoins,
+        claimedMissionIds: [...prev.claimedMissionIds, missionId],
+      };
+    });
+    return true;
+  }, [player.claimedMissionIds]);
+
+  const grantRewardedAdCoins = useCallback((amount = 50): boolean => {
+    setPlayer((prev) => ({
+      ...prev,
+      coins: prev.coins + amount,
+      adsWatchedToday: prev.adsWatchedToday + 1,
+    }));
+    return true;
+  }, []);
+
+  const markDailyWordCompleted = useCallback(() => {
+    const today = getTodayDateKey();
+    setPlayer((prev) => ({
+      ...prev,
+      lastDailyWordDate: today,
+      coins: prev.coins + 35,
+      solvedWordsCount: prev.solvedWordsCount + 1,
+    }));
+  }, []);
+
+  const buyShopItem = useCallback(
+    (item: {
+      cost: number;
+      boosterType?: 'hints' | 'reveals' | 'streakFreezes';
+      boosterQty?: number;
+      frameId?: AvatarFrameId;
+    }): boolean => {
+      if (player.coins < item.cost) return false;
+      setPlayer((prev) => {
+        if (prev.coins < item.cost) return prev;
+        const nextBoosters = { ...prev.boosters };
+        if (item.boosterType && item.boosterQty) {
+          nextBoosters[item.boosterType] += item.boosterQty;
+        }
+        const nextFrames =
+          item.frameId && !prev.unlockedFrames.includes(item.frameId)
+            ? [...prev.unlockedFrames, item.frameId]
+            : prev.unlockedFrames;
+        return {
+          ...prev,
+          coins: prev.coins - item.cost,
+          boosters: nextBoosters,
+          unlockedFrames: nextFrames,
+          activeFrame: item.frameId ?? prev.activeFrame,
+        };
+      });
+      return true;
+    },
+    [player.coins]
+  );
+
+  const useFreeBooster = useCallback(
+    (type: 'hints' | 'reveals'): boolean => {
+      if (player.boosters[type] <= 0) return false;
+      setPlayer((prev) => {
+        if (prev.boosters[type] <= 0) return prev;
+        return {
+          ...prev,
+          boosters: {
+            ...prev.boosters,
+            [type]: prev.boosters[type] - 1,
+          },
+        };
+      });
+      return true;
+    },
+    [player.boosters]
+  );
+
+  const equipFrame = useCallback((frameId: AvatarFrameId) => {
+    setPlayer((prev) => {
+      if (!prev.unlockedFrames.includes(frameId)) return prev;
+      return { ...prev, activeFrame: frameId };
+    });
+  }, []);
+
+  const updateSettings = useCallback(
+    (
+      patch: Partial<
+        Pick<
+          PlayerState,
+          | 'playerName'
+          | 'soundEnabled'
+          | 'musicEnabled'
+          | 'vibrationEnabled'
+          | 'animationsEnabled'
+          | 'darkMode'
+        >
+      >
+    ) => {
+      setPlayer((prev) => ({ ...prev, ...patch }));
+    },
+    []
+  );
+
+  const resetProgress = useCallback(() => {
+    soundFx.stopMusic();
+    setPlayer(INITIAL_PLAYER_STATE);
+  }, []);
+
+  return {
+    player,
+    spendCoins,
+    addCoins,
+    recordAttempt,
+    completeStage,
+    claimLoginReward,
+    claimAchievementReward,
+    claimMissionReward,
+    grantRewardedAdCoins,
+    markDailyWordCompleted,
+    buyShopItem,
+    useFreeBooster,
+    equipFrame,
+    updateSettings,
+    resetProgress,
+  };
+}

@@ -1,0 +1,200 @@
+<!DOCTYPE html><html lang="ar" dir="rtl" class="overflow-x-hidden"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>شاشة الفوز والمكافآت — عبقري الكلمات</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="c189c9b529e12d16===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-royal-navy': '#1B2A4A',
+        'golden-amber': '#F59E0B',
+        'warm-parchment': '#FAF7F2',
+        'pure-white': '#FFFFFF',
+        'subtle-border': '#E5E7EB',
+        'emerald-green': '#10B981',
+        'soft-coral': '#EF4444',
+        'royal-violet': '#7C3AED',
+        'primary': '#1B2A4A',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EDF0FF',
+        'on-primary-container': '#0A1A3A',
+        'secondary': '#F59E0B',
+        'on-secondary': '#2A1700',
+        'secondary-container': '#FFEEDE',
+        'on-secondary-container': '#472A00',
+        'tertiary': '#7C3AED',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#F7EDFF',
+        'on-tertiary-container': '#25005A',
+        'surface': '#FAF7F2',
+        'surface-container-low': '#F3F0EB',
+        'surface-container': '#FFFFFF',
+        'surface-container-high': '#FEFCFA',
+        'on-surface': '#1B2A4A',
+        'on-surface-variant': '#4F5E81',
+        'outline': '#8290B6',
+        'outline-variant': '#E5E7EB',
+        'success': '#10B981',
+        'on-success': '#002113',
+        'success-container': '#BEFFDB',
+        'on-success-container': '#003824',
+        'error': '#EF4444',
+        'on-error': '#410004',
+        'error-container': '#FFEDEB',
+        'on-error-container': '#68000A',
+        'warning': '#EE9800',
+        'on-warning': '#2A1700',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Cairo"', 'sans-serif'],
+        'headline': ['"Cairo"', 'sans-serif'],
+        'title': ['"Cairo"', 'sans-serif'],
+        'tile': ['"Cairo"', 'sans-serif'],
+        'body': ['"Tajawal"', 'sans-serif'],
+        'label': ['"Tajawal"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '0px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '0px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'tile-lg': ['24px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '800' }],
+        'tile-md': ['18px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '800' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'tile-press': '100ms',
+        'word-solve': '220ms',
+        'surface-enter': '250ms',
+      },
+      transitionDelay: {
+        'tile-press': '0ms',
+        'word-solve': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'tile-press': 'ease-out',
+        'word-solve': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&amp;family=Tajawal:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    @keyframes star-pop {
+      0% { transform: scale(0.75); }
+      60% { transform: scale(1.12); }
+      100% { transform: scale(1); }
+    }
+    .animate-star-pop {
+      animation: star-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-primary text-on-surface font-body antialiased overflow-x-hidden">
+  <div class="min-h-screen w-full max-w-md mx-auto bg-primary/95 flex items-center justify-center p-page-margin relative overflow-hidden">
+
+    <!-- Celebratory Overlay Modal Card -->
+    <main class="w-full bg-surface rounded-xl border-2 border-secondary p-gutter-xl shadow-2xl flex flex-col items-center text-center gap-gutter-lg relative z-10">
+
+      <!-- 3 Animated Gold Stars -->
+      <div class="flex items-end justify-center gap-gutter-sm -mt-12 bg-surface-container px-gutter-lg py-gutter-sm rounded-full border-2 border-secondary shadow-lg">
+        <span class="material-symbols-outlined text-[36px] text-secondary animate-star-pop" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">star</span>
+        <span class="material-symbols-outlined text-[48px] text-secondary animate-star-pop -translate-y-1" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">star</span>
+        <span class="material-symbols-outlined text-[36px] text-secondary animate-star-pop" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">star</span>
+      </div>
+
+      <!-- Headline & Stage Summary -->
+      <div class="flex flex-col items-center gap-gutter-xs">
+        <span class="font-label text-label-sm bg-success-container text-on-success-container px-gutter-md py-gutter-xs rounded-full" data-design-text-token="label-sm">تم اجتياز المرحلة 42 بنجاح</span>
+        <h1 class="font-display text-display-lg-mobile text-on-surface" data-design-text-token="display-lg-mobile">عبقري!</h1>
+        <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+          أنهيت لغز «عالم الطبيعة» بدقة 100% ودون أي أخطاء.
+        </p>
+      </div>
+
+      <!-- Rewards Row: Coins + Streak Bonus -->
+      <div class="w-full grid grid-cols-2 gap-gutter-md">
+        <div class="bg-secondary-container border border-secondary rounded-lg p-gutter-md flex flex-col items-center gap-gutter-xs">
+          <div class="flex items-center gap-gutter-xs text-on-secondary-container">
+            <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">monetization_on</span>
+            <span class="font-headline text-headline-md tabular-nums" data-design-text-token="headline-md">+25</span>
+          </div>
+          <span class="font-label text-label-sm text-on-secondary-container" data-design-text-token="label-sm">عملة المرحلة</span>
+        </div>
+
+        <div class="bg-tertiary-container border border-tertiary/30 rounded-lg p-gutter-md flex flex-col items-center gap-gutter-xs">
+          <div class="flex items-center gap-gutter-xs text-on-tertiary-container">
+            <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">local_fire_department</span>
+            <span class="font-headline text-headline-md tabular-nums" data-design-text-token="headline-md">+10</span>
+          </div>
+          <span class="font-label text-label-sm text-on-tertiary-container" data-design-text-token="label-sm">مكافأة السلسلة</span>
+        </div>
+      </div>
+
+      <!-- Word of the Day Linguistic Fact Card -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="w-full bg-surface-container rounded-lg border border-outline-variant p-gutter-lg text-right flex flex-col gap-gutter-xs shadow-sm">
+        <header class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-[18px] text-tertiary" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">auto_awesome</span>
+            <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">كلمة اليوم: «رَوْضَة»</h2>
+          </div>
+          <span class="font-label text-label-sm bg-primary-container text-on-primary-container px-gutter-sm py-0.5 rounded-full" data-design-text-token="label-sm">فائدة لغوية</span>
+        </header>
+        <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+          الأرض الخضراء ذات العشب والماء والزهر، وسميت روضةً لأن الماء يروضها أي يلين تربتها وينبت فيها الزرع.
+        </p>
+      </article>
+
+      <!-- Primary CTA -->
+      <div class="w-full flex flex-col gap-gutter-sm pt-gutter-xs">
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm bg-primary text-on-primary px-gutter-xl py-gutter-md rounded-lg border-b-4 border-on-primary-container shadow-md active:translate-y-0.5 active:border-b-2 transition-transform duration-tile-press ease-tile-press">
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">المرحلة التالية</span>
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+
+        <button type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs py-gutter-sm text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">share</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">مشاركة النتيجة</span>
+        </button>
+      </div>
+
+    </main>
+
+  </div>
+
+
+</body></html>
