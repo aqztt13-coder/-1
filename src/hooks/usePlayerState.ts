@@ -42,7 +42,9 @@ function normalizeDailyPlayerState(state: PlayerState): PlayerState {
   const today = getTodayDateKey();
   const yesterday = getYesterdayDateKey();
   const missionDateIsToday = state.claimedMissionDate === today;
+  const isLegacyMissionSchema = !state.claimedMissionDate;
   const adsDateIsToday = state.adsWatchedDate === today;
+  const isLegacyAdsSchema = !state.adsWatchedDate;
   const loginIsContiguous =
     state.lastLoginClaimDate === today || state.lastLoginClaimDate === yesterday;
   const challengeIsContiguous =
@@ -53,9 +55,11 @@ function normalizeDailyPlayerState(state: PlayerState): PlayerState {
     dailyChallengeCompleted: state.lastDailyDate === today,
     dailyChallengeStreak: challengeIsContiguous ? state.dailyChallengeStreak : 0,
     loginStreakDay: loginIsContiguous ? state.loginStreakDay : 0,
-    claimedMissionIds: missionDateIsToday ? state.claimedMissionIds : [],
+    claimedMissionIds:
+      missionDateIsToday || isLegacyMissionSchema ? state.claimedMissionIds : [],
     claimedMissionDate: today,
-    adsWatchedToday: adsDateIsToday ? state.adsWatchedToday : 0,
+    adsWatchedToday:
+      adsDateIsToday || isLegacyAdsSchema ? state.adsWatchedToday : 0,
     adsWatchedDate: today,
   };
 }
