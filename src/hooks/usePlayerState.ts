@@ -123,7 +123,7 @@ export const INITIAL_PLAYER_STATE: PlayerState = {
   vibrationEnabled: true,
   animationsEnabled: true,
   darkMode: false,
-  bonusWordsTotal: 4,
+  bonusWordsTotal: 0,
 };
 
 function loadInitialState(): PlayerState {
@@ -145,6 +145,9 @@ function loadInitialState(): PlayerState {
       state.playerName === 'سارة المنصور' &&
       state.coins === 1250 &&
       state.xp === 1480 &&
+      state.level === 7 &&
+      state.linguisticIq === 138 &&
+      state.solvedWordsCount === 1248 &&
       state.totalAttempts === 1328 &&
       state.completedStageIds.length === 2 &&
       state.completedStageIds.includes('stage-40') &&
