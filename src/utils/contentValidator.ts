@@ -34,6 +34,8 @@ export interface ContentAuditReport {
   warnings: string[];
   consecutiveSameKind: number;
   consecutiveSameStage: number;
+  distinctJourneyPuzzleAssignments: number;
+  reusedJourneyAssignments: number;
   modeDistribution: Record<string, number>;
 }
 
@@ -624,6 +626,7 @@ export function validateAllGameContent(): ContentAuditReport {
   }
 
   const modeDistribution: Record<string, number> = {};
+  const journeyAssignmentCounts = new Map<string, number>();
   let prevSig = '';
   let prevKind = '';
   let consecutiveSameStage = 0;
@@ -686,6 +689,8 @@ export function validateAllGameContent(): ContentAuditReport {
           ? `wordle:${cfg.puzzleIndex}`
           : `${cfg.kind}:${cfg.stageIndex}`;
 
+    journeyAssignmentCounts.set(sig, (journeyAssignmentCounts.get(sig) ?? 0) + 1);
+
     const isLegacyCrosswordChain = stage >= 41 && stage <= 45;
     if (sig === prevSig) consecutiveSameStage++;
     if (cfg.kind === prevKind && !isLegacyCrosswordChain) consecutiveSameKind++;
@@ -698,6 +703,17 @@ export function validateAllGameContent(): ContentAuditReport {
   }
   if (consecutiveSameKind > 0) {
     addError('JOURNEY', `Found ${consecutiveSameKind} consecutive same-kind stages`);
+  }
+
+  const distinctJourneyPuzzleAssignments = journeyAssignmentCounts.size;
+  const reusedJourneyAssignments = Math.max(
+    0,
+    TOTAL_JOURNEY_STAGES - distinctJourneyPuzzleAssignments
+  );
+  if (reusedJourneyAssignments > 0) {
+    warnings.push(
+      `Journey rotation reuses ${reusedJourneyAssignments} of ${TOTAL_JOURNEY_STAGES} stage assignments; this is caused by finite puzzle pools and requires additional original content to eliminate globally.`
+    );
   }
 
   // Count granular sub-exercises across all datasets
@@ -721,12 +737,14 @@ export function validateAllGameContent(): ContentAuditReport {
 
   return {
     levelsAudited: TOTAL_JOURNEY_STAGES,
-    uniquePuzzleIds: allIds.length,
+    uniquePuzzleIds: new Set(allIds.map((item) => item.id)).size,
     totalSubExercises,
     errors,
     warnings,
     consecutiveSameKind,
     consecutiveSameStage,
+    distinctJourneyPuzzleAssignments,
+    reusedJourneyAssignments,
     modeDistribution,
   };
 }
