@@ -4,6 +4,8 @@ import path from 'node:path';
 import { INITIAL_PLAYER_STATE } from '../src/hooks/usePlayerState';
 import {
   MAX_COINS,
+  computeStateIntegrityTag,
+  isValidPlayerEnvelope,
   parseAndRestorePlayerStorage,
   sanitizePlayerName,
   sanitizePlayerState,
@@ -11,6 +13,12 @@ import {
 } from '../src/utils/playerStateSecurity';
 
 function runRuntimeSecurityTests(): void {
+  // 0. A new installation must not inherit demo progress or starter currency.
+  assert.equal(INITIAL_PLAYER_STATE.coins, 0);
+  assert.equal(INITIAL_PLAYER_STATE.level, 1);
+  assert.equal(INITIAL_PLAYER_STATE.completedStageIds.length, 0);
+  assert.equal(INITIAL_PLAYER_STATE.bonusWordsTotal, 0);
+
   // 1. Name sanitization: strips HTML tags, control chars, and bidi overrides
   assert.equal(sanitizePlayerName('<script>alert(1)</script>سارة'), 'scriptalert(1)/scriptسارة');
   assert.equal(sanitizePlayerName('\u202Eأحمد\u0000\u0007'), 'أحمد');
@@ -72,8 +80,28 @@ function runRuntimeSecurityTests(): void {
   assert.equal(recovered.recoveredFromBackup, true, 'must recover valid backup when primary tampered');
   assert.equal(recovered.integrityWarning, true);
   assert.equal(recovered.state.coins, 2400);
+  assert.equal(isValidPlayerEnvelope(validBackupRaw, INITIAL_PLAYER_STATE), true);
 
-  // 6. Legacy save migration preserves existing player progress
+  // 6. Previous v2 saves without the newly introduced date fields must migrate.
+  const previousV2State = { ...INITIAL_PLAYER_STATE, coins: 1337 } as Record<string, unknown>;
+  delete previousV2State.claimedMissionDate;
+  delete previousV2State.adsWatchedDate;
+  const previousV2Raw = JSON.stringify({
+    v: 2,
+    integrity: computeStateIntegrityTag(previousV2State as typeof INITIAL_PLAYER_STATE),
+    data: previousV2State,
+  });
+  const migratedV2 = parseAndRestorePlayerStorage(
+    previousV2Raw,
+    null,
+    null,
+    INITIAL_PLAYER_STATE
+  );
+  assert.equal(migratedV2.state.coins, 1337, 'must preserve old v2 player progress');
+  assert.equal(migratedV2.state.claimedMissionDate, '');
+  assert.equal(migratedV2.state.adsWatchedDate, '');
+
+  // 7. Legacy save migration preserves existing player progress
   const legacySave = JSON.stringify({
     coins: 1950,
     completedStageIds: ['stage-40', 'stage-41', 'stage-42'],
@@ -125,6 +153,32 @@ function scanSourceFiles(): string[] {
 }
 
 function verifyProductionArtifacts(): void {
+  const vercelPath = path.join(process.cwd(), 'vercel.json');
+  assert.ok(fs.existsSync(vercelPath), 'vercel.json must exist for production response headers');
+  const vercelConfig = JSON.parse(fs.readFileSync(vercelPath, 'utf8')) as {
+    headers?: Array<{ headers?: Array<{ key: string; value: string }> }>;
+  };
+  const configuredHeaders = new Map(
+    (vercelConfig.headers ?? []).flatMap((entry) => entry.headers ?? []).map((header) => [
+      header.key.toLowerCase(),
+      header.value,
+    ])
+  );
+  for (const required of [
+    'content-security-policy',
+    'strict-transport-security',
+    'x-content-type-options',
+    'x-frame-options',
+    'referrer-policy',
+    'permissions-policy',
+  ]) {
+    assert.ok(configuredHeaders.has(required), `Missing production response header: ${required}`);
+  }
+  assert.ok(
+    configuredHeaders.get('content-security-policy')?.includes("frame-ancestors 'none'"),
+    'Production CSP must prevent framing'
+  );
+
   const distDir = path.join(process.cwd(), 'dist');
   if (!fs.existsSync(distDir)) {
     throw new Error('dist/ directory not found. Run npm run build before security artifact verification.');
@@ -159,6 +213,7 @@ verifyProductionArtifacts();
 
 console.log('=== SECURITY VERIFICATION PASSED ===');
 console.log('- Save-state schema sanitization, bounds clamping & prototype safety: PASSED');
-console.log('- Integrity envelope & backup restoration verification: PASSED');
+console.log('- Save checksum, previous-version migration & backup restoration: PASSED');
+console.log('- Production response security headers configuration: PASSED');
 console.log('- Static source code scan (XSS, eval, secrets, HTTP, console logs): 0 issues');
 console.log('- Production dist/ CSP meta & zero-sourcemap artifact check: PASSED');
