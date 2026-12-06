@@ -29,6 +29,13 @@ function formatCountdown(secondsLeft: number): string {
   return [hrs, mins, secs].map((n) => String(n).padStart(2, '0')).join(':');
 }
 
+function getSecondsUntilLocalMidnight(): number {
+  const now = new Date();
+  const midnight = new Date(now);
+  midnight.setHours(24, 0, 0, 0);
+  return Math.max(0, Math.ceil((midnight.getTime() - now.getTime()) / 1000));
+}
+
 const DAILY_POOL_DESCRIPTIONS = [
   'لغز الكلمات النادرة — اربح 50 عملة ذهبية ووسام اليوم.',
   'تحدي خمّن الكلمة اليومي — اكتشف الكلمة الخماسية لمكافأة مضاعفة ×2.',
@@ -54,18 +61,20 @@ export const JourneyMapView: React.FC<JourneyMapViewProps> = ({
   onCompleteDailyWord,
   onNotify,
 }) => {
-  const [countdown, setCountdown] = useState(4 * 3600 + 18 * 60 + 32);
+  const [countdown, setCountdown] = useState(getSecondsUntilLocalMidnight);
   const [eventsTab, setEventsTab] = useState<EventsTab>('daily');
   const [dailyWordSlots, setDailyWordSlots] = useState<(number | null)[]>([]);
 
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const dailyWordCompleted = player.lastDailyWordDate === todayKey;
   const loginClaimedToday = player.lastLoginClaimDate === todayKey;
+  const dailyChallengeCompleted = player.lastDailyDate === todayKey;
 
   const dailyWordPuzzle = useMemo(() => {
-    const dayNum = Math.floor(Date.now() / 86400000);
+    const dayNum = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
     return SCRAMBLED_LETTERS_PUZZLES[dayNum % SCRAMBLED_LETTERS_PUZZLES.length];
-  }, []);
+  }, [todayKey]);
 
   const dailyWordChars = useMemo(
     () => Array.from(dailyWordPuzzle.word),
@@ -76,9 +85,9 @@ export const JourneyMapView: React.FC<JourneyMapViewProps> = ({
     setDailyWordSlots(Array.from({ length: dailyWordChars.length }, () => null));
   }, [dailyWordChars.length, dailyWordPuzzle.id]);
 
-  // Determine current active stage in 1..2000 (stages 1..41 start completed)
+  // Determine the first genuinely incomplete stage. New players start at stage 1.
   const getCurrentActiveStage = () => {
-    for (let n = 42; n <= TOTAL_JOURNEY_STAGES; n++) {
+    for (let n = 1; n <= TOTAL_JOURNEY_STAGES; n++) {
       if (!player.completedStageIds.includes(`stage-${n}`)) {
         return n;
       }
@@ -97,13 +106,13 @@ export const JourneyMapView: React.FC<JourneyMapViewProps> = ({
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setCountdown((prev) => (prev > 0 ? prev - 1 : 24 * 3600));
+      setCountdown(getSecondsUntilLocalMidnight());
     }, 1000);
     return () => window.clearInterval(timer);
   }, []);
 
   const isStageCompleted = (n: number) =>
-    n <= 41 || player.completedStageIds.includes(`stage-${n}`);
+    player.completedStageIds.includes(`stage-${n}`);
 
   const activeWorld =
     JOURNEY_WORLDS.find((w) => w.id === selectedWorldId) ?? activeStageWorld;
@@ -192,7 +201,7 @@ export const JourneyMapView: React.FC<JourneyMapViewProps> = ({
     const stageId = `stage-${stageNumber}`;
     const completed = isStageCompleted(stageNumber);
     const isCurrent = stageNumber === activeStageNum;
-    const stars = player.stageStars[stageId] ?? 3;
+    const stars = player.stageStars[stageId] ?? 0;
     const config = getJourneyStageConfig(stageNumber);
 
     const offsets = ['translate-x-10', '-translate-x-10', '', 'translate-x-8', '-translate-x-8'];
@@ -344,7 +353,7 @@ export const JourneyMapView: React.FC<JourneyMapViewProps> = ({
                   auto_awesome
                 </span>
                 <span className="font-label text-label-sm">
-                  {player.dailyChallengeCompleted
+                  {dailyChallengeCompleted
                     ? `تم الإنجاز · سلسلة ${player.dailyChallengeStreak} أيام`
                     : 'مكافأة مضاعفة ×2'}
                 </span>
@@ -368,13 +377,14 @@ export const JourneyMapView: React.FC<JourneyMapViewProps> = ({
           <button
             type="button"
             onClick={onStartDailyChallenge}
-            className="w-full inline-flex items-center justify-center gap-gutter-sm bg-secondary text-on-secondary py-gutter-md rounded-lg border-b-4 border-on-secondary-container shadow-md active:translate-y-0.5 active:border-b-2 transition-transform hover:brightness-105 cursor-pointer"
+            disabled={dailyChallengeCompleted}
+            className="w-full inline-flex items-center justify-center gap-gutter-sm bg-secondary text-on-secondary py-gutter-md rounded-lg border-b-4 border-on-secondary-container shadow-md active:translate-y-0.5 active:border-b-2 transition-transform hover:brightness-105 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <span className="material-symbols-outlined text-[20px] icon-filled" aria-hidden="true">
-              {player.dailyChallengeCompleted ? 'replay' : 'play_arrow'}
+              {dailyChallengeCompleted ? 'replay' : 'play_arrow'}
             </span>
             <span className="font-label text-label-lg">
-              {player.dailyChallengeCompleted ? 'تحدي يومي جديد ×2' : 'ابدأ التحدي اليومي'}
+              {dailyChallengeCompleted ? 'تم إكمال تحدي اليوم' : 'ابدأ التحدي اليومي'}
             </span>
           </button>
         </article>
