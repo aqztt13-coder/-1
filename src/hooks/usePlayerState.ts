@@ -152,7 +152,28 @@ function loadInitialState(): PlayerState {
       state.completedStageIds.length === 2 &&
       state.completedStageIds.includes('stage-40') &&
       state.completedStageIds.includes('stage-41');
-    return normalizeDailyPlayerState(isOldDemoSeed ? INITIAL_PLAYER_STATE : state);
+    if (isOldDemoSeed) {
+      return normalizeDailyPlayerState(INITIAL_PLAYER_STATE);
+    }
+
+    // Before this release, stages 1–41 were displayed as completed implicitly.
+    // Preserve that visible progress for existing saves while new installations start at stage 1.
+    const hadLegacyJourneyProgress =
+      state.completedStageIds.includes('stage-40') &&
+      state.completedStageIds.includes('stage-41');
+    if (hadLegacyJourneyProgress) {
+      const implicitCompletedIds = Array.from({ length: 41 }, (_, index) => `stage-${index + 1}`);
+      const implicitStars = Object.fromEntries(
+        implicitCompletedIds.map((id) => [id, 3])
+      );
+      return normalizeDailyPlayerState({
+        ...state,
+        completedStageIds: Array.from(new Set([...implicitCompletedIds, ...state.completedStageIds])),
+        stageStars: { ...implicitStars, ...state.stageStars },
+      });
+    }
+
+    return normalizeDailyPlayerState(state);
   } catch {
     return INITIAL_PLAYER_STATE;
   }
