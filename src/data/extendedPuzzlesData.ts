@@ -1248,10 +1248,10 @@ export const SPELLING_DETECTIVE_PUZZLES: SpellingDetectivePuzzle[] = [
   {
     id: 'spl-28',
     style: 'tap-mistake',
-    sentenceTokens: ['لا', 'يستطيع', 'الكسلان', 'النجاح', 'إلا', 'بالجهد', 'المتواصل'],
+    sentenceTokens: ['كان', 'الطالبان', 'مجتهدان', 'في', 'الدرس'],
     wrongTokenIndex: 2,
-    correction: 'الكسول',
-    rule: 'الصيغة الفصيحة القياسية للوصف بالصفة المشبهة هي «كسول» لا «كسلان» في المذكر الشائع.',
+    correction: 'مجتهدين',
+    rule: 'خبر كان منصوب، وعلامة نصبه الياء لأنه مثنى: كان الطالبان مجتهدين.',
   },
   {
     id: 'spl-29',
