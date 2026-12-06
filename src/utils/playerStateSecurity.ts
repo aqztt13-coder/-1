@@ -429,27 +429,27 @@ export function getAchievementProgress(
     case 'wordsDiscovered':
       return player.solvedWordsCount;
     case 'wordleSolved':
-      return Math.min(badge.target, player.modeProgress.wordle ?? 4);
+      return Math.min(badge.target, player.modeProgress.wordle ?? 0);
     case 'spellingSolved':
-      return Math.min(badge.target, player.modeProgress['spelling-detective'] ?? 4);
+      return Math.min(badge.target, player.modeProgress['spelling-detective'] ?? 0);
     case 'oddOneOutSolved':
-      return Math.min(badge.target, player.modeProgress['odd-one-out'] ?? 5);
+      return Math.min(badge.target, player.modeProgress['odd-one-out'] ?? 0);
     case 'syllablesSolved':
-      return Math.min(badge.target, player.modeProgress.syllables ?? 3);
+      return Math.min(badge.target, player.modeProgress.syllables ?? 0);
     case 'ladderSolved':
-      return Math.min(badge.target, player.modeProgress['word-ladder'] ?? 2);
+      return Math.min(badge.target, player.modeProgress['word-ladder'] ?? 0);
     case 'riddlesSolved':
-      return Math.min(badge.target, player.modeProgress['classic-riddles'] ?? 6);
+      return Math.min(badge.target, player.modeProgress['classic-riddles'] ?? 0);
     case 'gridCrushSolved':
-      return Math.min(badge.target, player.modeProgress['grid-crush'] ?? 3);
+      return Math.min(badge.target, player.modeProgress['grid-crush'] ?? 0);
     case 'pictureCrushSolved':
-      return Math.min(badge.target, player.modeProgress['picture-crush'] ?? 2);
+      return Math.min(badge.target, player.modeProgress['picture-crush'] ?? 0);
     case 'scrambledSolved':
-      return Math.min(badge.target, player.modeProgress['scrambled-letters'] ?? 3);
+      return Math.min(badge.target, player.modeProgress['scrambled-letters'] ?? 0);
     case 'categorySolved':
-      return Math.min(badge.target, player.modeProgress['category-puzzles'] ?? 2);
+      return Math.min(badge.target, player.modeProgress['category-puzzles'] ?? 0);
     case 'expressionSolved':
-      return Math.min(badge.target, player.modeProgress['guess-expression'] ?? 2);
+      return Math.min(badge.target, player.modeProgress['guess-expression'] ?? 0);
   }
 }
 
