@@ -1898,25 +1898,52 @@ const EASY_PICTURE_CRUSH = [0, 1, 6, 2, 3];
 const MID_PICTURE_CRUSH = [2, 3, 4, 7, 8, 9];
 const HARD_PICTURE_CRUSH = [5, 10, 11, 4, 8];
 
+function greatestCommonDivisor(a: number, b: number): number {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
+  while (y !== 0) {
+    const remainder = x % y;
+    x = y;
+    y = remainder;
+  }
+  return x;
+}
+
+function getCoprimeStep(preferred: number, span: number): number {
+  if (span <= 1) return 1;
+  let step = ((preferred % span) + span) % span || 1;
+  while (greatestCommonDivisor(step, span) !== 1) {
+    step = (step + 1) % span || 1;
+  }
+  return step;
+}
+
 function pickTieredIndex(
   stageNumber: number,
   cycle: number,
   stride: number,
   totalLen: number
 ): number {
-  // World 1..5 (stages 1..400): emphasize earlier / more accessible subset
+  // A mode repeats every 14 journey stages. Adding the absolute stage number
+  // to a stride-based cycle caused cancellation for some pools (notably
+  // Wordle and scrambled letters), selecting the same item every time.
+  const modeOffset = (stageNumber - 1) % 14;
+
   if (stageNumber <= 400) {
-    const easyCap = Math.max(4, Math.ceil(totalLen * 0.48));
-    return (cycle * stride + stageNumber) % easyCap;
+    const easyCap = Math.max(1, Math.min(totalLen, Math.ceil(totalLen * 0.48)));
+    const step = getCoprimeStep(stride, easyCap);
+    return (cycle * step + (modeOffset % easyCap)) % easyCap;
   }
-  // World 6..13 (stages 401..1200): balanced full pool progression
+
   if (stageNumber <= 1200) {
-    return (cycle * stride + stageNumber) % totalLen;
+    const step = getCoprimeStep(stride, totalLen);
+    return (cycle * step + (modeOffset % totalLen)) % totalLen;
   }
-  // World 14..20 (stages 1201..2000): emphasize intermediate & advanced pool
-  const hardFloor = Math.floor(totalLen * 0.3);
+
+  const hardFloor = Math.min(totalLen - 1, Math.floor(totalLen * 0.3));
   const hardSpan = Math.max(1, totalLen - hardFloor);
-  return hardFloor + ((cycle * stride + stageNumber) % hardSpan);
+  const step = getCoprimeStep(stride, hardSpan);
+  return hardFloor + ((cycle * step + (modeOffset % hardSpan)) % hardSpan);
 }
 
 export function getJourneyStageConfig(stageNumber: number): JourneyStageRotationEntry {
