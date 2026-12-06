@@ -88,7 +88,7 @@ function runRuntimeSecurityTests(): void {
   delete previousV2State.adsWatchedDate;
   const previousV2Raw = JSON.stringify({
     v: 2,
-    integrity: computeStateIntegrityTag(previousV2State as typeof INITIAL_PLAYER_STATE),
+    integrity: computeStateIntegrityTag(previousV2State as unknown as typeof INITIAL_PLAYER_STATE),
     data: previousV2State,
   });
   const migratedV2 = parseAndRestorePlayerStorage(
