@@ -90,7 +90,15 @@ export function isValidStageId(stageId: unknown): stageId is string {
 function sanitizeDateKey(value: unknown): string {
   if (typeof value !== 'string') return '';
   const trimmed = value.trim();
-  return DATE_KEY_REGEX.test(trimmed) ? trimmed : '';
+  if (!DATE_KEY_REGEX.test(trimmed)) return '';
+  const [year, month, day] = trimmed.split('-').map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day
+  ) return '';
+  return trimmed;
 }
 
 function sanitizeBoolean(value: unknown, fallback: boolean): boolean {
@@ -262,7 +270,9 @@ export function sanitizePlayerState(
     ),
     claimedAchievementIds,
     claimedMissionIds,
-    adsWatchedToday: clampInt(src.adsWatchedToday, 0, 100, defaultState.adsWatchedToday),
+    claimedMissionDate: sanitizeDateKey(src.claimedMissionDate),
+    adsWatchedToday: clampInt(src.adsWatchedToday, 0, MAX_DAILY_REWARDED_ADS, defaultState.adsWatchedToday),
+    adsWatchedDate: sanitizeDateKey(src.adsWatchedDate),
     modeProgress,
     boosters,
     unlockedFrames,
@@ -289,8 +299,9 @@ function canonicalStringify(value: unknown): string {
 }
 
 /**
- * Dual-lane deterministic integrity digest used to detect malformed or modified
- * local storage saves and trigger automatic recovery from the backup snapshot.
+ * Non-cryptographic checksum used to detect accidental corruption and malformed
+ * local saves. It is NOT a cryptographic signature and cannot prevent a user from
+ * deliberately editing client-side storage.
  */
 export function computeStateIntegrityTag(state: PlayerState): string {
   const payload = `${INTEGRITY_DOMAIN}:${canonicalStringify(state)}`;
@@ -324,13 +335,23 @@ function tryReadRawState(
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
     const obj = parsed as Record<string, unknown>;
 
-    // Signed integrity envelope v2
+    // Version 2 checksum envelope. Older v2 saves may not contain fields
+    // introduced in later releases; verify their original checksum before migration.
     if (obj.v === 2 && typeof obj.integrity === 'string' && obj.data && typeof obj.data === 'object') {
+      const rawData = obj.data as Record<string, unknown>;
       const sanitized = sanitizePlayerState(obj.data, defaultState);
-      const expected = computeStateIntegrityTag(sanitized);
+      const expectedRaw = computeStateIntegrityTag(obj.data as PlayerState);
       const rawCanonical = canonicalStringify(obj.data);
       const sanitizedCanonical = canonicalStringify(sanitized);
-      const valid = obj.integrity === expected && rawCanonical === sanitizedCanonical;
+      const addedFields = new Set(['claimedMissionDate', 'adsWatchedDate']);
+      const onlyNewFieldsMissing =
+        Object.keys(rawData).every((key) => Object.prototype.hasOwnProperty.call(sanitized, key)) &&
+        Object.keys(sanitized).every(
+          (key) => Object.prototype.hasOwnProperty.call(rawData, key) || addedFields.has(key)
+        );
+      const valid =
+        obj.integrity === expectedRaw &&
+        (rawCanonical === sanitizedCanonical || onlyNewFieldsMissing);
       return { state: sanitized, validIntegrity: valid, isEnvelope: true };
     }
 
@@ -340,6 +361,14 @@ function tryReadRawState(
   } catch {
     return null;
   }
+}
+
+export function isValidPlayerEnvelope(
+  raw: string | null,
+  defaultState: PlayerState
+): boolean {
+  const parsed = tryReadRawState(raw, defaultState);
+  return Boolean(parsed && parsed.isEnvelope && parsed.validIntegrity);
 }
 
 export function parseAndRestorePlayerStorage(
@@ -379,12 +408,12 @@ export function getAchievementProgress(
   player: PlayerState,
   badge: AchievementBadge
 ): number {
-  const completedStagesTotal = 39 + player.completedStageIds.length;
+  const completedStagesTotal = player.completedStageIds.length;
   switch (badge.metricKey) {
     case 'rootsSolved':
-      return Math.max(5, (player.modeProgress.roots ?? 9) - 4);
+      return player.modeProgress.roots ?? 0;
     case 'proverbsSolved':
-      return Math.max(10, (player.modeProgress.proverbs ?? 18) - 8);
+      return player.modeProgress.proverbs ?? 0;
     case 'streak':
       return player.streak;
     case 'stagesCompleted':
@@ -400,27 +429,27 @@ export function getAchievementProgress(
     case 'wordsDiscovered':
       return player.solvedWordsCount;
     case 'wordleSolved':
-      return Math.min(badge.target, player.modeProgress.wordle ?? 4);
+      return Math.min(badge.target, player.modeProgress.wordle ?? 0);
     case 'spellingSolved':
-      return Math.min(badge.target, player.modeProgress['spelling-detective'] ?? 4);
+      return Math.min(badge.target, player.modeProgress['spelling-detective'] ?? 0);
     case 'oddOneOutSolved':
-      return Math.min(badge.target, player.modeProgress['odd-one-out'] ?? 5);
+      return Math.min(badge.target, player.modeProgress['odd-one-out'] ?? 0);
     case 'syllablesSolved':
-      return Math.min(badge.target, player.modeProgress.syllables ?? 3);
+      return Math.min(badge.target, player.modeProgress.syllables ?? 0);
     case 'ladderSolved':
-      return Math.min(badge.target, player.modeProgress['word-ladder'] ?? 2);
+      return Math.min(badge.target, player.modeProgress['word-ladder'] ?? 0);
     case 'riddlesSolved':
-      return Math.min(badge.target, player.modeProgress['classic-riddles'] ?? 6);
+      return Math.min(badge.target, player.modeProgress['classic-riddles'] ?? 0);
     case 'gridCrushSolved':
-      return Math.min(badge.target, player.modeProgress['grid-crush'] ?? 3);
+      return Math.min(badge.target, player.modeProgress['grid-crush'] ?? 0);
     case 'pictureCrushSolved':
-      return Math.min(badge.target, player.modeProgress['picture-crush'] ?? 2);
+      return Math.min(badge.target, player.modeProgress['picture-crush'] ?? 0);
     case 'scrambledSolved':
-      return Math.min(badge.target, player.modeProgress['scrambled-letters'] ?? 3);
+      return Math.min(badge.target, player.modeProgress['scrambled-letters'] ?? 0);
     case 'categorySolved':
-      return Math.min(badge.target, player.modeProgress['category-puzzles'] ?? 2);
+      return Math.min(badge.target, player.modeProgress['category-puzzles'] ?? 0);
     case 'expressionSolved':
-      return Math.min(badge.target, player.modeProgress['guess-expression'] ?? 2);
+      return Math.min(badge.target, player.modeProgress['guess-expression'] ?? 0);
   }
 }
 

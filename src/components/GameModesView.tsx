@@ -77,7 +77,7 @@ export const GameModesView: React.FC<GameModesViewProps> = ({ player, onSelectMo
         {filteredModes.map((mode) => {
           const currentCompleted = Math.min(
             mode.total,
-            player.modeProgress[mode.id] ?? mode.completed
+            player.modeProgress[mode.id] ?? 0
           );
           const pct = Math.round((currentCompleted / mode.total) * 100);
 

@@ -17,6 +17,7 @@ import {
   getAchievementProgress,
   getMissionProgress,
   getModeProgressCap,
+  isValidPlayerEnvelope,
   isValidStageId,
   parseAndRestorePlayerStorage,
   sanitizePlayerName,
@@ -24,13 +25,48 @@ import {
 } from '../utils/playerStateSecurity';
 import { soundFx } from '../utils/sound';
 
-function getTodayDateKey(): string {
-  return new Date().toISOString().slice(0, 10);
+function getTodayDateKey(date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getYesterdayDateKey(): string {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  return getTodayDateKey(yesterday);
+}
+
+function normalizeDailyPlayerState(state: PlayerState): PlayerState {
+  const today = getTodayDateKey();
+  const yesterday = getYesterdayDateKey();
+  const missionDateIsToday = state.claimedMissionDate === today;
+  const isLegacyMissionSchema = !state.claimedMissionDate;
+  const adsDateIsToday = state.adsWatchedDate === today;
+  const isLegacyAdsSchema = !state.adsWatchedDate;
+  const loginIsContiguous =
+    state.lastLoginClaimDate === today || state.lastLoginClaimDate === yesterday;
+  const challengeIsContiguous =
+    state.lastDailyDate === today || state.lastDailyDate === yesterday;
+
+  return {
+    ...state,
+    dailyChallengeCompleted: state.lastDailyDate === today,
+    dailyChallengeStreak: challengeIsContiguous ? state.dailyChallengeStreak : 0,
+    loginStreakDay: loginIsContiguous ? state.loginStreakDay : 0,
+    claimedMissionIds:
+      missionDateIsToday || isLegacyMissionSchema ? state.claimedMissionIds : [],
+    claimedMissionDate: today,
+    adsWatchedToday:
+      adsDateIsToday || isLegacyAdsSchema ? state.adsWatchedToday : 0,
+    adsWatchedDate: today,
+  };
 }
 
 const DEFAULT_MODE_PROGRESS: Record<GameModeId, number> = INITIAL_MODES_META.reduce(
   (acc, mode) => {
-    acc[mode.id] = mode.completed;
+    acc[mode.id] = 0;
     return acc;
   },
   {} as Record<GameModeId, number>
@@ -47,43 +83,42 @@ export const LOGIN_REWARD_SCHEDULE = [
 ];
 
 export const INITIAL_PLAYER_STATE: PlayerState = {
-  playerName: 'سارة المنصور',
-  coins: 1250,
-  streak: 12,
-  longestStreak: 19,
-  xp: 1480,
-  xpGoal: 2000,
-  level: 7,
-  linguisticIq: 138,
-  solvedWordsCount: 1248,
-  totalAttempts: 1328,
-  correctAttempts: 1248,
-  currentCorrectStreak: 6,
-  bestCorrectStreak: 14,
-  noHintStagesCount: 3,
-  completedStageIds: ['stage-40', 'stage-41'],
-  stageStars: {
-    'stage-40': 3,
-    'stage-41': 3,
-  },
+  playerName: 'اللاعب',
+  coins: 0,
+  streak: 0,
+  longestStreak: 0,
+  xp: 0,
+  xpGoal: 100,
+  level: 1,
+  linguisticIq: 80,
+  solvedWordsCount: 0,
+  totalAttempts: 0,
+  correctAttempts: 0,
+  currentCorrectStreak: 0,
+  bestCorrectStreak: 0,
+  noHintStagesCount: 0,
+  completedStageIds: [],
+  stageStars: {},
   dailyChallengeCompleted: false,
   dailyPoolIndex: 0,
-  dailyChallengeStreak: 3,
+  dailyChallengeStreak: 0,
   lastDailyDate: '',
   lastDailyWordDate: '',
   loginStreakDay: 0,
   lastLoginClaimDate: '',
-  weeklyBestScore: 180,
-  weeklyAttempts: 2,
-  seasonalEventProgress: 1,
+  weeklyBestScore: 0,
+  weeklyAttempts: 0,
+  seasonalEventProgress: 0,
   claimedAchievementIds: [],
   claimedMissionIds: [],
+  claimedMissionDate: '',
   adsWatchedToday: 0,
+  adsWatchedDate: '',
   modeProgress: DEFAULT_MODE_PROGRESS,
   boosters: {
-    hints: 2,
-    reveals: 1,
-    streakFreezes: 1,
+    hints: 0,
+    reveals: 0,
+    streakFreezes: 0,
   },
   unlockedFrames: ['gold'],
   activeFrame: 'gold',
@@ -92,7 +127,7 @@ export const INITIAL_PLAYER_STATE: PlayerState = {
   vibrationEnabled: true,
   animationsEnabled: true,
   darkMode: false,
-  bonusWordsTotal: 4,
+  bonusWordsTotal: 0,
 };
 
 function loadInitialState(): PlayerState {
@@ -107,7 +142,42 @@ function loadInitialState(): PlayerState {
       legacyRaw,
       INITIAL_PLAYER_STATE
     );
-    return restored.state;
+
+    // Migrate only the exact pre-release demo seed. Real player saves are preserved.
+    const state = restored.state;
+    const isOldDemoSeed =
+      state.playerName === 'سارة المنصور' &&
+      state.coins === 1250 &&
+      state.xp === 1480 &&
+      state.level === 7 &&
+      state.linguisticIq === 138 &&
+      state.solvedWordsCount === 1248 &&
+      state.totalAttempts === 1328 &&
+      state.completedStageIds.length === 2 &&
+      state.completedStageIds.includes('stage-40') &&
+      state.completedStageIds.includes('stage-41');
+    if (isOldDemoSeed) {
+      return normalizeDailyPlayerState(INITIAL_PLAYER_STATE);
+    }
+
+    // Before this release, stages 1–41 were displayed as completed implicitly.
+    // Preserve that visible progress for existing saves while new installations start at stage 1.
+    const hadLegacyJourneyProgress =
+      state.completedStageIds.includes('stage-40') &&
+      state.completedStageIds.includes('stage-41');
+    if (hadLegacyJourneyProgress) {
+      const implicitCompletedIds = Array.from({ length: 41 }, (_, index) => `stage-${index + 1}`);
+      const implicitStars = Object.fromEntries(
+        implicitCompletedIds.map((id) => [id, 3])
+      );
+      return normalizeDailyPlayerState({
+        ...state,
+        completedStageIds: Array.from(new Set([...implicitCompletedIds, ...state.completedStageIds])),
+        stageStars: { ...implicitStars, ...state.stageStars },
+      });
+    }
+
+    return normalizeDailyPlayerState(state);
   } catch {
     return INITIAL_PLAYER_STATE;
   }
@@ -135,8 +205,17 @@ export function usePlayerState() {
   useEffect(() => {
     try {
       const envelope = serializePlayerEnvelope(player);
+      const previousPrimary = window.localStorage.getItem(SAVE_STORAGE_KEY);
+      // Rotate a known-good previous snapshot before writing the new primary.
+      // Never replace a valid backup with a corrupted or legacy primary value.
+      if (
+        previousPrimary &&
+        previousPrimary !== envelope &&
+        isValidPlayerEnvelope(previousPrimary, INITIAL_PLAYER_STATE)
+      ) {
+        window.localStorage.setItem(SAVE_BACKUP_KEY, previousPrimary);
+      }
       window.localStorage.setItem(SAVE_STORAGE_KEY, envelope);
-      window.localStorage.setItem(SAVE_BACKUP_KEY, envelope);
     } catch {
       // Ignore quota or storage restriction errors in private contexts
     }
@@ -261,10 +340,14 @@ export function usePlayerState() {
         }
 
         const today = getTodayDateKey();
-        const nextDailyStreak =
-          params.isDaily && prev.lastDailyDate !== today
-            ? prev.dailyChallengeStreak + 1
-            : prev.dailyChallengeStreak;
+        const yesterday = getYesterdayDateKey();
+        const nextDailyStreak = params.isDaily
+          ? prev.lastDailyDate === today
+            ? prev.dailyChallengeStreak
+            : prev.lastDailyDate === yesterday
+              ? prev.dailyChallengeStreak + 1
+              : 1
+          : prev.dailyChallengeStreak;
 
         const solvedNoHints = safeHints === 0;
         const tournamentScore = safeStars * 85 + safeCoins;
@@ -304,7 +387,10 @@ export function usePlayerState() {
     if (curr.lastLoginClaimDate === today) {
       return { ok: false };
     }
-    const dayIdx = curr.loginStreakDay % LOGIN_REWARD_SCHEDULE.length;
+    const dayIdx =
+      curr.lastLoginClaimDate === getYesterdayDateKey()
+        ? curr.loginStreakDay % LOGIN_REWARD_SCHEDULE.length
+        : 0;
     const reward = LOGIN_REWARD_SCHEDULE[dayIdx];
     setPlayer((prev) => {
       if (prev.lastLoginClaimDate === today) return prev;
@@ -319,10 +405,13 @@ export function usePlayerState() {
         ...prev,
         coins: Math.min(MAX_COINS, prev.coins + reward.coins),
         boosters: nextBoosters,
-        loginStreakDay: (prev.loginStreakDay + 1) % LOGIN_REWARD_SCHEDULE.length,
+        loginStreakDay: (dayIdx + 1) % LOGIN_REWARD_SCHEDULE.length,
         lastLoginClaimDate: today,
-        streak: prev.streak + 1,
-        longestStreak: Math.max(prev.longestStreak, prev.streak + 1),
+        streak: (prev.lastLoginClaimDate === getYesterdayDateKey() ? prev.streak : 0) + 1,
+        longestStreak: Math.max(
+          prev.longestStreak,
+          (prev.lastLoginClaimDate === getYesterdayDateKey() ? prev.streak : 0) + 1
+        ),
       };
     });
     return { ok: true, label: reward.label };
@@ -348,21 +437,25 @@ export function usePlayerState() {
   }, []);
 
   const claimMissionReward = useCallback((missionId: string, _rewardCoins: number): boolean => {
-    if (!(missionId in DAILY_MISSIONS_CATALOG)) return false;
+    if (!Object.prototype.hasOwnProperty.call(DAILY_MISSIONS_CATALOG, missionId)) return false;
     const typedId = missionId as keyof typeof DAILY_MISSIONS_CATALOG;
     const spec = DAILY_MISSIONS_CATALOG[typedId];
     const today = getTodayDateKey();
     const curr = playerRef.current;
-    if (curr.claimedMissionIds.includes(typedId)) return false;
+    const alreadyClaimed =
+      curr.claimedMissionDate === today && curr.claimedMissionIds.includes(typedId);
+    if (alreadyClaimed) return false;
     if (getMissionProgress(curr, typedId, today) < spec.target) return false;
 
     setPlayer((prev) => {
-      if (prev.claimedMissionIds.includes(typedId)) return prev;
+      const currentClaims = prev.claimedMissionDate === today ? prev.claimedMissionIds : [];
+      if (currentClaims.includes(typedId)) return prev;
       if (getMissionProgress(prev, typedId, today) < spec.target) return prev;
       return {
         ...prev,
         coins: Math.min(MAX_COINS, prev.coins + spec.rewardCoins),
-        claimedMissionIds: [...prev.claimedMissionIds, typedId],
+        claimedMissionIds: [...currentClaims, typedId],
+        claimedMissionDate: today,
       };
     });
     return true;
@@ -370,15 +463,19 @@ export function usePlayerState() {
 
   const grantRewardedAdCoins = useCallback((amount = REWARDED_AD_COINS): boolean => {
     const safeAmount = clampInt(amount, 1, REWARDED_AD_COINS, REWARDED_AD_COINS);
-    if (playerRef.current.adsWatchedToday >= MAX_DAILY_REWARDED_ADS) {
-      return false;
-    }
+    const today = getTodayDateKey();
+    const usedToday =
+      playerRef.current.adsWatchedDate === today ? playerRef.current.adsWatchedToday : 0;
+    if (usedToday >= MAX_DAILY_REWARDED_ADS) return false;
+
     setPlayer((prev) => {
-      if (prev.adsWatchedToday >= MAX_DAILY_REWARDED_ADS) return prev;
+      const currentCount = prev.adsWatchedDate === today ? prev.adsWatchedToday : 0;
+      if (currentCount >= MAX_DAILY_REWARDED_ADS) return prev;
       return {
         ...prev,
         coins: Math.min(MAX_COINS, prev.coins + safeAmount),
-        adsWatchedToday: prev.adsWatchedToday + 1,
+        adsWatchedToday: currentCount + 1,
+        adsWatchedDate: today,
       };
     });
     return true;

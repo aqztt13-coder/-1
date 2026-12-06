@@ -49,6 +49,11 @@ import {
 import { usePlayerState } from './hooks/usePlayerState';
 import { ActiveScreen, GameModeId, NavTab, VictorySummary } from './types/game';
 
+function getLocalDateKey(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
 function buildJourneyScreen(stageNumber: number): ActiveScreen {
   const cfg = getJourneyStageConfig(stageNumber);
   switch (cfg.kind) {
@@ -148,6 +153,10 @@ export default function App() {
   };
 
   const handleStartDailyChallenge = () => {
+    if (player.lastDailyDate === getLocalDateKey()) {
+      notify('لقد أكملت تحدي اليوم بالفعل. عد غداً إلى تحدٍ جديد.');
+      return;
+    }
     const poolIdx = player.dailyPoolIndex % 7;
     if (poolIdx === 0) {
       setScreen({ type: 'crossword', stageId: 'daily-challenge' });

@@ -362,7 +362,9 @@ export interface PlayerState {
   seasonalEventProgress: number;
   claimedAchievementIds: string[];
   claimedMissionIds: string[];
+  claimedMissionDate: string;
   adsWatchedToday: number;
+  adsWatchedDate: string;
   modeProgress: Record<GameModeId, number>;
   boosters: {
     hints: number;
