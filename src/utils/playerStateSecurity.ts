@@ -335,13 +335,23 @@ function tryReadRawState(
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
     const obj = parsed as Record<string, unknown>;
 
-    // Signed integrity envelope v2
+    // Version 2 checksum envelope. Older v2 saves may not contain fields
+    // introduced in later releases; verify their original checksum before migration.
     if (obj.v === 2 && typeof obj.integrity === 'string' && obj.data && typeof obj.data === 'object') {
+      const rawData = obj.data as Record<string, unknown>;
       const sanitized = sanitizePlayerState(obj.data, defaultState);
-      const expected = computeStateIntegrityTag(sanitized);
+      const expectedRaw = computeStateIntegrityTag(obj.data as PlayerState);
       const rawCanonical = canonicalStringify(obj.data);
       const sanitizedCanonical = canonicalStringify(sanitized);
-      const valid = obj.integrity === expected && rawCanonical === sanitizedCanonical;
+      const addedFields = new Set(['claimedMissionDate', 'adsWatchedDate']);
+      const onlyNewFieldsMissing =
+        Object.keys(rawData).every((key) => Object.prototype.hasOwnProperty.call(sanitized, key)) &&
+        Object.keys(sanitized).every(
+          (key) => Object.prototype.hasOwnProperty.call(rawData, key) || addedFields.has(key)
+        );
+      const valid =
+        obj.integrity === expectedRaw &&
+        (rawCanonical === sanitizedCanonical || onlyNewFieldsMissing);
       return { state: sanitized, validIntegrity: valid, isEnvelope: true };
     }
 
